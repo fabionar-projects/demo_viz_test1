@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIZ Demo · Casino Aladdin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: réplica fiel do portal VIZ — operacional, denso, sem enfeites.
+   IDEA: um "replay ao vivo": um relógio virtual 00:00–08:00 em loop dirige vídeos e dados juntos.
+   PICTURE: a grade de câmeras e os gráficos por hora que se preenchem conforme o relógio anda.
+   COLOUR and TYPE: vermelho VIZ no trilho e menu, cinza claro de fundo, cards brancos; Poppins.
+   LAYOUT: trilho 62px + menu BI 210px + área principal com cards em grid fluido. */
+:root{color-scheme:light;--red:#d0021b;--red2:#8e0c16;--bg:#eceeed;--card:#fff;--ink:#15171c;--mut:#7b818b;--line:#e2e5e9;--blue:#1d7bd6;--blue2:#5ea6ea;--green:#17996a;--pink:#e0607e;--amber:#d08a10;--grey:#d6dae0;--dark:#1b1e24}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 Poppins,system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.app{display:flex;height:100vh}
+/* rail */
+.rail{width:62px;flex:none;background:linear-gradient(180deg,#d6081f 0%,#a50a18 55%,#6e0b12 100%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0;color:#fff;z-index:3}
+.logo{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;margin-bottom:14px}
+.rail a{width:52px;padding:7px 0 5px;border-radius:11px;color:#fff;text-decoration:none;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.rail a svg{width:20px;height:20px}
+.rail a:hover{background:rgba(255,255,255,.12)}
+.rail a.on{background:#fff;color:var(--red)}
+/* side */
+.side{width:210px;flex:none;margin:10px 0 10px 6px;border-radius:18px;background:linear-gradient(180deg,#6d1014 0%,#a7111a 60%,#c4121c 100%);color:#fff;display:flex;flex-direction:column;position:relative;transition:width .2s,margin .2s;overflow:hidden}
+.side.off{width:0;margin-left:0}
+.side .hd{background:#000;margin:46px 0 10px;padding:12px 14px;font-weight:700;font-size:12px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.side .grp{margin:4px 8px 0;padding:10px 8px;font-weight:700;font-size:12px;display:flex;justify-content:space-between;align-items:center;border-radius:6px;background:none;border:0;color:#fff;width:calc(100% - 16px);text-align:left;white-space:nowrap}
+.side .grp.cl{background:rgba(255,255,255,.18)}
+.side .grp svg{transition:transform .2s}.side .grp.cl svg{transform:rotate(180deg)}
+.side .it{display:block;margin:2px 8px;padding:9px 12px;color:#fff;text-decoration:none;font-size:11.5px;font-weight:600;border-radius:4px;white-space:nowrap}
+.side .it:hover{background:rgba(255,255,255,.1)}
+.side .it.on{background:#e1141f}
+.side .items.cl{display:none}
+.tog{position:absolute;top:120px;width:20px;height:34px;border:0;border-radius:0 8px 8px 0;background:#6d1014;color:#fff;display:grid;place-items:center;z-index:4;padding:0}
+/* main */
+.main{flex:1;overflow:auto;padding:14px 18px 60px;position:relative}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:10px;min-height:38px}
+.top h1{font-size:15px;margin:0;font-weight:700;flex:1}
+.bell{position:relative;width:36px;height:32px;border:0;border-radius:9px;background:#b3121b;color:#fff;display:grid;place-items:center}
+.bell i{position:absolute;top:-6px;right:-6px;background:#fff;color:#b3121b;font-style:normal;font-size:10px;font-weight:700;border-radius:9px;padding:0 5px;border:1px solid #b3121b}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.row{display:grid;gap:10px;margin-bottom:10px}
+.k6{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.lb{font-size:9.5px;text-transform:uppercase;color:var(--mut);font-weight:600;letter-spacing:.03em}
+.sub{font-size:10px;color:var(--mut)}
+.kv{font-size:26px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.kv small{font-size:12px;font-weight:600;color:var(--mut);margin-left:3px}
+.kpi{border-left-width:3px}
+.dk{background:var(--dark);color:#fff;border-color:var(--dark)}.dk .lb,.dk .sub{color:#aab0ba}
+.up{color:var(--green);font-weight:600}.dn{color:#d22b36;font-weight:600}
+.hdr{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hdr .ic{width:30px;height:30px;border-radius:8px;background:#1b1e24;display:grid;place-items:center;flex:none}
+.hdr .tt{flex:1;min-width:180px}.hdr .tt b{display:block;font-size:13px}
+.fld{display:flex;flex-direction:column;gap:2px}
+.fld label{font-size:8.5px;color:var(--mut);font-weight:600;text-transform:uppercase}
+.sel{border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff;font-size:11px;min-width:120px}
+.live{display:inline-flex;align-items:center;gap:5px;border:1px solid #9fd8c0;color:var(--green);background:#effaf5;border-radius:7px;padding:4px 9px;font-size:9.5px;font-weight:700;white-space:nowrap}
+.live:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green);animation:pl 1.6s infinite}
+@keyframes pl{50%{opacity:.25}}
+.pill{display:inline-block;border-radius:6px;padding:2px 7px;font-size:9.5px;font-weight:700;white-space:nowrap}
+.ttl{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.ttl b{font-size:12px}
+.fig{position:relative;width:100%}
+.fig>svg{position:absolute;inset:0}
+svg .tx{font:9.5px Poppins,sans-serif;fill:#8a909a}
+svg .gl{stroke:#eef0f3}
+.bar{height:5px;border-radius:3px;background:#edf0f3;overflow:hidden}.bar>i{display:block;height:100%;border-radius:3px}
+.tabs{display:flex;gap:5px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 9px;font-size:10px;font-weight:600}
+.tabs button.on{background:#1b1e24;color:#fff;border-color:#1b1e24}
+.list>div{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.empty{color:var(--mut);text-align:center;padding:30px 10px;font-size:11px}
+/* cameras */
+.cgrid{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:12px}
+.cam{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;transition:box-shadow .15s}
+.cam:hover{box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.cam .ch{display:flex;align-items:center;gap:8px;padding:6px 10px;font-weight:700;font-size:11px}
+.cam .ch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cam .cf{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:11px}
+.tag{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:9px;color:#555}
+.vid{position:relative;aspect-ratio:16/9;background:#22252b;overflow:hidden}
+.vid video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vid .ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#e8e8e8;font-size:10px;background:radial-gradient(ellipse at 50% 40%,#4a4740 0%,#2b2a27 55%,#1a1a19 100%)}
+.vid .ph:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);animation:scan 6s linear infinite}
+@keyframes scan{to{background-position:0 60px}}
+.vid .zn{position:absolute;inset:0;width:100%;height:100%}
+.vid .osd{position:absolute;left:6px;top:4px;font:600 8.5px/1 ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;z-index:2}
+.vid.has .ph,.vid.has .zn,.vid.has .osd{display:none}
+.vid .bdg{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-weight:700;font-size:11px;border-radius:5px;padding:1px 6px;z-index:2}
+.alm{box-shadow:0 0 0 2px #e23a46,0 0 14px rgba(226,58,70,.55)}
+.btnl{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;font-size:10.5px;font-weight:600;width:100%}
+.ico-b{border:0;background:none;padding:4px;border-radius:6px;color:#8a909a}.ico-b.on{color:var(--blue);background:#e8f1fb}
+/* zones */
+.zg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.zt{border-radius:8px;padding:8px 10px;border:1px solid}
+.zt b{font-size:9.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zt .n{font-size:22px;font-weight:700;line-height:1.1}
+.zn0{background:#e9f5ec;border-color:#bfe2c8;color:#146c3c}.zn1{background:#fdf3e1;border-color:#f1d29a;color:#8a5a00}.zn2{background:#fde8ea;border-color:#f2b3ba;color:#a3141f}
+.cx{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cx>div{display:grid;grid-template-columns:40px 1fr auto auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-left:3px solid;border-radius:7px;padding:6px 10px;font-size:10.5px}
+.cx .sc{font-weight:700;font-size:14px}
+.cx .nm{font-weight:700;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cx .c{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.cx .c small{display:block;font-size:8px;color:var(--mut);font-weight:500}
+table.t{width:100%;border-collapse:collapse;font-size:10.5px}
+.t th{font-size:8.5px;color:var(--mut);text-transform:uppercase;text-align:right;font-weight:600;padding:6px}
+.t td{padding:9px 6px;text-align:right;border-top:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.t th:first-child,.t td:first-child{text-align:left}
+.t tr.tot td{background:#1b1e24;color:#fff;font-weight:700}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(10,12,16,.6);display:grid;place-items:center;z-index:20;padding:16px}
+#modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:14px;width:min(980px,100%);max-height:94vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.mbox .vid{aspect-ratio:16/9}
+.mside{padding:16px}
+.x{position:absolute;right:10px;top:8px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:30px;height:30px;z-index:3}
+/* demo bar */
+#demobar{position:fixed;right:14px;bottom:12px;z-index:10;display:flex;align-items:center;gap:6px;background:#1b1e24;color:#fff;border-radius:10px;padding:6px 8px 6px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:11px}
+#demobar[hidden]{display:none}
+#demobar b{color:#ff6b77;font-size:10px}
+#demobar .t{font-variant-numeric:tabular-nums;font-weight:600;min-width:60px}
+#demobar button{border:0;background:#30343c;color:#fff;border-radius:6px;padding:4px 8px;font-size:10.5px;font-weight:600}
+#demobar button.on{background:#fff;color:#1b1e24}
+.cfg h3{font-size:13px;margin:0 0 8px}
+.cfg pre{background:#1b1e24;color:#e6e6e6;border-radius:8px;padding:12px;font-size:11px;overflow:auto;line-height:1.5}
+input[type=range]{width:100%;accent-color:var(--red)}
+@media(max-width:1100px){.cgrid{--cols:3!important}.cx{grid-template-columns:1fr}}
+@media(max-width:900px){.g2,.g3,.pg2,.an4{grid-template-columns:minmax(0,1fr)!important}.side{position:absolute;left:62px;top:0;bottom:0;z-index:5;box-shadow:6px 0 20px rgba(0,0,0,.25)}.mbox{grid-template-columns:1fr}}
+@media(max-width:600px){.cgrid{--cols:1!important}.main{padding:10px 10px 70px}.rail{width:54px}.rail a{width:46px;font-size:9px}.side{left:54px}.kv{font-size:22px}.cx>div{grid-template-columns:34px 1fr auto}.cx .c.o{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Navegação principal">
+    <div class="logo"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="3"><path d="M24 26V15a8 8 0 1 0-8 8h4"/><circle cx="16" cy="15" r="3"/></svg></div>
+    <a href="#mapa" data-r="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-6-5.4-6-10a6 6 0 1 1 12 0c0 4.6-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/><path d="M4 20h16"/></svg>Mapa</a>
+    <a href="#cameras" data-r="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Cámaras</a>
+    <a href="#vista-ejecutiva" data-r="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 20V11M10 20V6M15 20V9M20 20V4"/></svg>BI</a>
+    <a href="#alertas-camaras" data-r="al"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Alertas</a>
+    <a href="#config" data-r="cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Config.</a>
+  </nav>
+  <aside class="side" id="side">
+    <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 16v-3M12 16V9M16 16v-5"/></svg>Relatório VIZ</div>
+    <button class="grp" data-act="grp" data-a="ava">Analítica Avanzada <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M6 15l6-6 6 6"/></svg></button>
+    <div class="items" id="g-ava">
+      <a class="it" href="#vista-ejecutiva">Vista Ejecutiva</a>
+      <a class="it" href="#panorama">Panorama general</a>
+      <a class="it" href="#portafolio">Afluencia Portafolio</a>
+      <a class="it" href="#anual">Afluencia Anual</a>
+      <a class="it" href="#genero">Análisis de género</a>
+      <a class="it" href="#experiencia">Experiencia del Cliente</a>
+      <a class="it" href="#aforo">Aforo y Densidad por zona</a>
+    </div>
+    <button class="grp" data-act="grp" data-a="seg">Analítica de seguridad <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M6 15l6-6 6 6"/></svg></button>
+    <div class="items" id="g-seg">
+      <a class="it" href="#intrusion">Intrusión Nocturna</a>
+      <a class="it" href="#alertas-camaras">Alertas cámaras</a>
+    </div>
+  </aside>
+  <button class="tog" id="tog" data-act="side" aria-label="Recolher menu"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <main class="main" id="main"><p class="empty">Carregando demo…</p></main>
+</div>
+<div id="modal" hidden></div>
+<div id="demobar"><b>DEMO</b><span class="t" id="dbT">--:--:--</span>
+  <button data-act="spd" data-a="1">1×</button><button data-act="spd" data-a="10">10×</button><button data-act="spd" data-a="60">60×</button>
+  <button data-act="nav" data-a="config" title="Controles da demo">⚙</button></div>
+
+<script>
+{
+/* =========================================================================
+   CONFIGURAÇÃO DO CLIENTE (pode ser sobrescrita por data/demo.json → meta)
+   ========================================================================= */
+const LOOP_DEFAULT = 8*3600;          // duração do loop em segundos (8h de gravação)
+let CAMS = [
+  {id:'CAM-129',n:'MESON CAJA / BJ'},
+  {id:'CAM-054',n:'INTERBLOCK / INGRESO PPL2'},
+  {id:'CAM-064',n:'INGRESO AUXILIAR 2º PISO'},
+  {id:'CAM-067',n:'SCIENTIFIC GAMES / ATRONIC'},
+  {id:'CAM-070',n:'ATRONIC / LIGTH W / SCIENTIFIC'},
+  {id:'CAM-074',n:'ING / LIGTH WONDER'},
+  {id:'CAM-076',n:'PAN RTAS P2'},
+  {id:'CAM-079',n:'ARISTOCRAT'},
+  {id:'CAM-081',n:'SCIENTIFIC / WILLIAMS'},
+  {id:'CAM-082',n:'SCIENTIFIC / WILLIAMS SP'},
+  {id:'CAM-084',n:'SP MAQUINAS SCIENTIFIC / WILLIAMS'},
+  {id:'CAM-092',n:'LIGTH WONDER / ORION / BALLY 5500'},
+  {id:'CAM-094',n:'LIGTH WONDER / ORION / BALLY 5500 E'},
+  {id:'CAM-110',n:'ARISTOCAT / IGT PP'},
+  {id:'CAM-114',n:'PAN BJ / BACCARAT'}];
+let ACCESS = [
+  {n:'INTERBLOCK / INGRESO PPL2',cam:'CAM-054',cap:3,w:.6},
+  {n:'INGRESO AUXILIAR 2º PISO',cam:'CAM-064',cap:13,w:.27},
+  {n:'ING / LIGTH WONDER',cam:'CAM-074',cap:25,w:.13}];
+let ZONES = [
+  ['MAQUINA INTERBLOCK',8,'CAM-054'],['MAQ D SG/AT',10,'CAM-067'],['MAQUINAS ARISTOCRACK',12,'CAM-079'],['BACCARAT',8,'CAM-114'],
+  ['BLACK JACK 1',8,'CAM-129'],['RULETA 1',12,'CAM-076'],['MAQUINAS ARISTOCRAT / IGT',12,'CAM-110'],['MAQUINAS LIGTH WONDER / ORION / BALLY 5500',6,'CAM-092'],
+  ['MAQUINAS LIGTH WONDER',12,'CAM-074'],['MAQUINAS LIGTH WONDER B',8,'CAM-074'],['LIGTH WONDER / ORION / BALLY 5500 E',8,'CAM-094'],['MAQUINAS SCIENTIFIC / WILLIAMS D',8,'CAM-081'],
+  ['MAQUINAS ATRONIC / LIGTH WONDER / SCIENTIFIC GAMES',10,'CAM-070'],['MAQUINAS SCIENTIFIC / WILLIAMS SP',6,'CAM-082'],['MAQUINAS SCIENTIFIC / WILLIAMS E',8,'CAM-081'],['MAQ E SG/AT',20,'CAM-067'],
+  ['RULETA 2',12,'CAM-076'],['LIGTH WONDER / ORION / BALLY 5500 D',8,'CAM-092'],['MAQUINAS ARISTOCRACK D',8,'CAM-079'],['SP MAQUINAS SCIENTIFIC / WILLIAMS',8,'CAM-084'],
+  ['BLACKJACK 3',8,'CAM-114'],['CAJA PRINCIPAL',8,'CAM-129'],['SP MAQUINAS SCIENTIFIC / WILLIAMS E',8,'CAM-084'],['BLACK JACK 2',8,'CAM-129'],
+  ['BACCARAT 2',7,'CAM-114'],['ACCESO AUXILIAR 2º PISO',13,'CAM-064']].map(([n,cap,cam])=>({n,cap,cam}));
+
+/* ============================ utilidades ============================ */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum=a=>a.reduce((x,y)=>x+(y||0),0);
+const fmt=n=>Math.round(n).toLocaleString('es-CO');
+const f1=n=>Math.round(n*10)/10;
+const pad=n=>String(n).padStart(2,'0');
+const hms=t=>`${pad(Math.floor(t/3600))}:${pad(Math.floor(t%3600/60))}:${pad(Math.floor(t%60))}`;
+const hm=t=>hms(t).slice(0,5);
+const H24=[...Array(24).keys()];
+const TODAY=new Date();
+const dShift=k=>{const d=new Date(TODAY);d.setDate(d.getDate()+k);return d};
+const ddmm=d=>`${pad(d.getDate())}/${pad(d.getMonth()+1)}`;
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const WD=['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'];
+const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const MESL=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+function chg(a,b,suf=''){if(!b)return '<span class="sub">—</span>';const p=(a-b)/b*100;return `<span class="${p>=0?'up':'dn'}">${p>=0?'▲':'▼'} ${Math.abs(p).toFixed(1).replace('.',',')}%</span>${suf}`}
+const scCol=s=>s>=70?'var(--green)':s>=40?'var(--amber)':'#d22b36';
+const scLab=s=>s>=80?'EXCELENTE':s>=60?'BOM':s>=40?'REGULAR':'CRÍTICO';
+const dwell=m=>m>=60?`${Math.floor(m/60)}h ${Math.round(m%60)}m`:`${f1(m).toFixed(1)}m`;
+const camById=id=>CAMS.find(c=>c.id===id)||{id,n:id};
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ========================= dados fictícios (mock) =========================
+   Mesmo formato que o export real deve ter. Ver tela Config → Formato dos dados. */
+function mock(){
+  const r=rng(20261202),ri=(a,b)=>a+Math.floor(r()*(b-a+1));
+  const pick=w=>{let x=r()*sum(w),i=0;while((x-=w[i])>0&&i<w.length-1)i++;return i};
+  const LOOP=LOOP_DEFAULT,HT=[22,15,13,9,10,5,7,4],ACT=[1,.85,.75,.6,.55,.4,.35,.3];
+  const entries=[];
+  HT.forEach((n,h)=>{for(let i=0;i<n;i++){const a=ACCESS[pick(ACCESS.map(a=>a.w))];entries.push({t:h*3600+Math.floor(r()*3600),access:a.n,cam:a.cam,gender:['F','M','U'][pick([26,65,9])]})}});
+  entries.sort((a,b)=>a.t-b.t);
+  const step=60,N=LOOP/step,oz={};
+  ZONES.forEach(z=>{const base=z.cap*(0.05+r()*0.28);let v=Math.round(base);const arr=[];for(let i=0;i<N;i++){const tg=base*ACT[Math.floor(i*step/3600)];if(r()<.1)v+=v<tg-.5?1:v>tg+.5?-1:(r()<.5?1:-1);v=Math.max(0,Math.min(z.cap,v));arr.push(v)}oz[z.n]=arr});
+  const cz={};ZONES.forEach(z=>{cz[z.n]=ACT.map(a=>{const v=r()<.5?0:ri(1,Math.round(3*a)+1);return v?{s:ri(38,96),d:f1(r()*8+.5),v}:{s:f1(r()*7),d:0,v:0}})});
+  const AW={'CAM-054':58,'CAM-070':56,'CAM-064':31,'CAM-092':26,'CAM-129':15,'CAM-074':14,'CAM-079':12,'CAM-067':4,'CAM-114':3,'CAM-076':2};
+  const alerts=[],ids=Object.keys(AW);
+  for(let i=0;i<120;i++){const cam=ids[pick(ids.map(k=>AW[k]))],zs=ZONES.filter(z=>z.cam===cam);const t=Math.floor(Math.pow(r(),1.3)*LOOP);const st=['pendente','atendido','falso'][pick([55,30,15])];
+    alerts.push({t,cam,zone:zs.length?zs[ri(0,zs.length-1)].n:'Linha de acesso',type:'Intrusión',status:st,tc:st==='pendente'?null:ri(60,900)})}
+  alerts.sort((a,b)=>a.t-b.t);
+  const yH=[22,17,16,25,10,10,5,7,18,67,74,73,45,46,48,67,67,88,58,60,26,40,28,6];
+  const a30=[18,12,12,14,9,10,4,6,7,20,35,38,34,34,35,36,48,54,50,44,38,26,25,16];
+  const occ30=[22,18,15,12,10,8,8,9,14,40,70,92,110,121,128,134,142,150,160,168,176,184,190,196];
+  return {
+    meta:{site:'Casino Aladdin - Plaza de Cayzedo',group:'Grupo',recStart:'00:00',loopSec:LOOP,osd:true,videos:{},source:'mock'},
+    entries,
+    occupancy:{step,zones:oz},
+    cx:{global:[86,80,79,85,75,84,79,86],zones:cz},
+    alerts,
+    history:{
+      yHourly:yH, weekAgoHourly:yH.map((v,i)=>Math.round(v*(1.02+(i*7%5)/25))), avg30Hourly:a30,
+      daily:[720,840,690,545,690,sum(yH)],                       // últimos dias, do mais antigo a ontem
+      monthsBack:{'-4':4082,'-3':32714,'-2':35685,'-1':24626},     // meses anteriores (offset → total)
+      accessAvgDay:{'INTERBLOCK / INGRESO PPL2':263,'INGRESO AUXILIAR 2º PISO':235,'ING / LIGTH WONDER':141},
+      weekdayGender:[[210,390],[235,555],[205,430],[228,432],[255,478],[228,372],[158,318]], // seg..dom [F,M]
+      genderY:{F:236,M:596,U:91},
+      cxY:[80,80,79,73,71,71,45,57,58,73,80,80,79,79,76,78,77,76,79,78,77,79,80,78],
+      cx30:[76,75,74,74,73,73,72,72,73,74,74,74,74,74,73,74,74,74,74,74,74,74,74,74],
+      occ30, occSd:occ30.map(v=>Math.round(v*.32)), occY:occ30.map((v,i)=>Math.round(v*(.9+(i%4)/15)))
+    }};
+}
+
+/* ============================ estado ============================ */
+let D, LOOP=LOOP_DEFAULT, S, cur='cameras', CH=[];
+const ui={camQ:'',cols:5,cxTab:'all',cxSort:'sev',nTab:'all',grid:4,open:{ava:true,seg:true}};
+try{const s=JSON.parse(localStorage.getItem('vizdemo')||'{}');if(s.bar===false)$('#demobar').hidden=true}catch(e){}
+
+/* relógio virtual: todos que abrem a demo caem no mesmo ponto do loop */
+const clk={speed:1,ar:0,av:0};
+function clockReset(){const n=new Date();clk.ar=performance.now();clk.av=(n.getHours()*3600+n.getMinutes()*60+n.getSeconds())%LOOP}
+const vt=()=>(((clk.av+(performance.now()-clk.ar)/1000*clk.speed)%LOOP)+LOOP)%LOOP;
+function setV(v){clk.av=v;clk.ar=performance.now()}
+function setSpeed(s){setV(vt());clk.speed=s}
+
+/* ===================== motor de replay: snapshot em t ===================== */
+const ast=(a,t)=>(a.tc!=null&&t>=a.t+a.tc)?a.status:'pendente';
+function snap(t){
+  const h=Math.floor(t/3600), ent=D.entries.filter(e=>e.t<=t);
+  const byHour=Array(24).fill(0), accH={}, accN={}, g={F:0,M:0,U:0}, gH=H24.map(()=>({F:0,M:0,U:0})), gA={};
+  ACCESS.forEach(a=>{accH[a.n]=Array(24).fill(0);accN[a.n]=0;gA[a.n]={F:0,M:0,U:0}});
+  ent.forEach(e=>{const hh=Math.floor(e.t/3600);byHour[hh]++;g[e.gender]++;gH[hh][e.gender]++;if(accH[e.access]){accH[e.access][hh]++;accN[e.access]++;gA[e.access][e.gender]++}});
+  const st=D.occupancy.step, idx=i=>Math.min(Math.floor(i/st),(D.occupancy.zones[ZONES[0].n]||[]).length-1);
+  const occAt=tt=>ZONES.map(z=>(D.occupancy.zones[z.n]||[])[idx(tt)]||0);
+  const occ=occAt(t), inside=sum(occ), cap=sum(ZONES.map(z=>z.cap));
+  const occH=H24.map(hh=>hh<h?sum(occAt(hh*3600+3599)):hh===h?inside:null);
+  const zc=ZONES.map((z,i)=>{const c=(D.cx.zones[z.n]||[])[h]||{s:0,d:0,v:0};return{...z,occ:occ[i],...c}});
+  const vis=sum(zc.map(z=>z.v)), cxNow=D.cx.global[h]??0;
+  const dw=vis?sum(zc.map(z=>z.d*z.v))/vis*10:0;
+  const al=D.alerts.filter(a=>a.t<=t).map(a=>({...a,st:ast(a,t)}));
+  const yUntil=sum(D.history.yHourly.slice(0,h))+D.history.yHourly[h]*(t%3600)/3600;
+  const wUntil=sum(D.history.weekAgoHourly.slice(0,h))+D.history.weekAgoHourly[h]*(t%3600)/3600;
+  const peakH=byHour.indexOf(Math.max(...byHour));
+  return {t,h,ent,total:ent.length,byHour,accH,accN,g,gH,gA,occ,inside,cap,occH,zc,cxNow,dw,al,yUntil,wUntil,peakH};
+}
+
+/* ============================ gráficos (SVG) ============================ */
+function niceMax(m){const p=Math.pow(10,Math.floor(Math.log10(m/4))),s=[1,2,2.5,5,10].map(f=>f*p).find(x=>x*4>=m);return s*4}
+function grid(L,R,T,ih,W,max,y,fmtY=fmt){let s='';for(let i=0;i<=4;i++){const v=max/4*i,yy=y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L-5}" y="${yy+3}" class="tx" text-anchor="end">${fmtY(v)}</text>`}return s}
+function fig(h,draw){CH.push(draw);return `<div class="fig" style="height:${h}px" data-c="${CH.length-1}"></div>`}
+function drawFigs(root=document){$$('.fig[data-c]',root).forEach(el=>{const f=CH[+el.dataset.c];if(!f)return;const W=el.clientWidth,H=el.clientHeight;if(W>0)el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${f(W,H)}</svg>`})}
+function cols(W,H,o){
+  const L=o.noAxis?2:30,R=4,T=6,B=o.noAxis?2:18,iw=W-L-R,ih=H-T-B,n=o.labels.length;
+  const all=[...o.groups.flatMap(g=>g.vals),...(o.over||[]).flatMap(g=>g.vals)].filter(v=>v!=null);
+  const max=o.max||niceMax(Math.max(4,o.stacked?Math.max(...o.labels.map((_,i)=>sum(o.groups.map(g=>g.vals[i])))):Math.max(...all)));
+  const y=v=>T+ih-v/max*ih,bw=iw/n,gw=bw*(o.gw||.72),k=o.overlap?1:o.groups.length,sub=o.stacked||o.overlap?gw:gw/k;
+  let s=o.noAxis?'':grid(L,R,T,ih,W,max,y);
+  o.labels.forEach((lb,i)=>{const x0=L+i*bw+(bw-gw)/2;let acc=0;
+    o.groups.forEach((g,j)=>{const v=g.vals[i];if(v==null||v<=0)return;const c=typeof g.c==='function'?g.c(i):g.c;
+      const x=o.stacked||o.overlap?x0:x0+j*sub,hgt=y(o.stacked?acc:0)-y((o.stacked?acc:0)+v);
+      s+=`<rect x="${f1(x+(k>1&&!o.stacked?.5:0))}" y="${f1(y((o.stacked?acc:0)+v))}" width="${f1(Math.max(1,sub-(k>1&&!o.stacked?1:0)))}" height="${f1(Math.max(0,hgt))}" rx="2" fill="${c}"><title>${esc(lb)}: ${v}</title></rect>`;if(o.stacked)acc+=v});
+    if(!o.noAxis&&(W>=520||i%(o.skip||2)===0))s+=`<text x="${f1(L+i*bw+bw/2)}" y="${H-5}" class="tx" text-anchor="middle">${esc(lb)}</text>`});
+  (o.over||[]).forEach(g=>{const p=g.vals.map((v,i)=>v==null?null:`${f1(L+i*bw+bw/2)},${f1(y(v))}`).filter(Boolean);s+=`<polyline points="${p.join(' ')}" fill="none" stroke="${g.c}" stroke-width="1.4" ${g.dash?'stroke-dasharray="4 3"':''}/>`});
+  return s}
+function lines(W,H,o){
+  const L=o.noAxis?2:32,R=o.noAxis?2:10,T=8,B=o.noAxis?2:18,iw=W-L-R,ih=H-T-B,n=o.labels.length;
+  const all=o.lines.flatMap(l=>l.vals).concat(o.band?o.band[1]:[]).filter(v=>v!=null);
+  const max=o.max||niceMax(Math.max(4,...all));
+  const x=i=>L+i*iw/(n-1),y=v=>T+ih-Math.max(0,Math.min(max,v))/max*ih;
+  let s=o.noAxis?'':grid(L,R,T,ih,W,max,y);
+  if(o.band){const[lo,hi]=o.band;s+=`<path d="M${hi.map((v,i)=>f1(x(i))+','+f1(y(v))).join('L')}L${lo.map((v,i)=>f1(x(i))+','+f1(y(v))).reverse().join('L')}Z" fill="#e7e9ed"/>`}
+  if(o.now!=null){const xx=f1(x(o.now));s+=`<line x1="${xx}" x2="${xx}" y1="${T}" y2="${T+ih}" stroke="#a3a9b2" stroke-dasharray="3 3"/>`}
+  o.lines.forEach(l=>{const p=l.vals.map((v,i)=>v==null?null:[f1(x(i)),f1(y(v))]).filter(Boolean);if(!p.length)return;const d='M'+p.map(q=>q.join(',')).join('L');
+    if(l.area)s+=`<path d="${d}L${p.at(-1)[0]},${T+ih}L${p[0][0]},${T+ih}Z" fill="${l.c}" opacity=".13"/>`;
+    s+=`<path d="${d}" fill="none" stroke="${l.c}" stroke-width="${l.w||1.8}" stroke-linejoin="round" ${l.dash?'stroke-dasharray="5 4"':''}/>`;
+    if(l.dots)p.forEach(q=>s+=`<circle cx="${q[0]}" cy="${q[1]}" r="2.6" fill="${l.c}"/>`)});
+  if(o.nowLab&&o.now!=null){const v=o.nowVal,xx=x(o.now),yy=y(v),w=o.nowLab.length*5.6+14,lx=Math.min(W-R-w,xx-w/2);s+=`<rect x="${f1(lx)}" y="${f1(Math.max(0,yy-24))}" width="${f1(w)}" height="16" rx="4" fill="${o.nowCol||'var(--green)'}"/><text x="${f1(lx+w/2)}" y="${f1(Math.max(0,yy-24)+11)}" text-anchor="middle" style="font:700 9px Poppins;fill:#fff">${esc(o.nowLab)}</text>`}
+  if(!o.noAxis)o.labels.forEach((lb,i)=>{if(lb!==''&&(W>=520||i%(o.skip||3)===0))s+=`<text x="${f1(x(i))}" y="${H-4}" class="tx" text-anchor="middle">${esc(lb)}</text>`});
+  return s}
+function donut(sz,parts,inner,th=16){const r=(sz-th)/2,c=2*Math.PI*r,tot=sum(parts.map(p=>p.v))||1;let off=0,s='';
+  parts.forEach(p=>{const l=p.v/tot*c;s+=`<circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${p.c}" stroke-width="${th}" stroke-dasharray="${f1(Math.max(0,l-2))} ${f1(c)}" stroke-dashoffset="${f1(-off)}" transform="rotate(-90 ${sz/2} ${sz/2})"/>`;off+=l});
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" style="display:block;margin:auto"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="#eef0f3" stroke-width="${th}"/>${s}${inner||''}</svg>`}
+const hourLabs=H24.map(h=>String(h));
+const cut=(arr,h)=>arr.map((v,i)=>i<=h?v:null);
+
+/* ============================ componentes ============================ */
+const camOff='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3M3 3l18 18"/></svg>';
+const vsrc=c=>(D.meta.videos||{})[c.id]||c.video||'';
+function zonesSvg(c){const zs=ZONES.filter(z=>z.cam===c.id);if(!zs.length&&!ACCESS.some(a=>a.cam===c.id))return '';const r=rng(parseInt(c.id.slice(4))*97);let s='';
+  if(ACCESS.some(a=>a.cam===c.id)){const x1=20+r()*30,y1=20+r()*20;s+=`<path d="M${x1} ${y1}L${x1+25} ${y1+45}" stroke="#2f6bff" stroke-width=".8" fill="none"/><path d="M${x1+8} ${y1+4}L${x1+33} ${y1+49}" stroke="#ff3344" stroke-width=".8" fill="none" stroke-dasharray="2 1.5"/>`}
+  zs.forEach((z,i)=>{const cx=16+i*28+r()*12,cy=62+r()*18,w=9+r()*6,h=9+r()*6;s+=`<path d="M${f1(cx-w)} ${f1(cy-h/2)}Q${f1(cx)} ${f1(cy-h)} ${f1(cx+w)} ${f1(cy-h/3)}L${f1(cx+w*.8)} ${f1(cy+h)}Q${f1(cx)} ${f1(cy+h*1.2)} ${f1(cx-w*.9)} ${f1(cy+h*.7)}Z" fill="none" stroke="rgba(255,255,255,.45)" stroke-width=".5"/>`});
+  return `<svg class="zn" viewBox="0 0 100 100" preserveAspectRatio="none">${s}</svg>`}
+function vid(c,badge=''){const src=vsrc(c);return `<div class="vid" data-cam="${esc(c.id)}">${src?'<video muted playsinline preload="auto"></video>':''}<div class="ph">${camOff}<span>${src?'Conectando…':'Gravação pendente'}</span></div>${zonesSvg(c)}${D.meta.osd!==false?'<div class="osd" data-osd></div>':''}${badge}</div>`}
+const camPeople=(c,s)=>{const a=ACCESS.find(a=>a.cam===c.id);return a?s.accN[a.n]:sum(s.zc.filter(z=>z.cam===c.id).map(z=>z.occ))};
+const hdr=(t,sub,right='')=>`<div class="card hdr" style="margin-bottom:10px"><div class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2" opacity=".4"/></svg></div><div class="tt"><b>${t}</b><span class="sub">${sub}</span></div>${right}<span class="live">AO VIVO</span></div>`;
+const sedeSel=()=>`<div class="fld"><label>Sede</label><select class="sel"><option>${esc(D.meta.site)}</option></select></div>`;
+const kpi=(lb,v,sub,col='',cls='')=>`<div class="card kpi ${cls}" style="${col?`border-left-color:${col}`:''}"><div class="lb">${lb}</div><div class="kv">${v}</div><div class="sub">${sub}</div></div>`;
+
+/* ============================== telas ============================== */
+const R={};
+/* ---- Câmeras ---- */
+R.cameras={t:'',rail:'cam',side:false,
+  html:()=>`<div class="top" style="justify-content:flex-end;flex-wrap:wrap"><div style="flex:1"></div>
+    <div class="card" style="display:flex;align-items:center;gap:8px;padding:6px 10px;width:min(320px,100%)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a909a" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="camQ" placeholder="Buscar..." value="${esc(ui.camQ)}" style="border:0;outline:0;flex:1;font-size:12px;background:none"></div>${bell()}</div>
+    <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:10px;font-size:10px;color:var(--mut)">Mostrar <select class="sel" style="min-width:0"><option>50</option></select> por página · <span id="camN"></span>
+    <button class="ico-b ${ui.cols===5?'on':''}" data-act="cols" data-a="5" title="Grade">▦</button><button class="ico-b ${ui.cols===3?'on':''}" data-act="cols" data-a="3" title="Grade grande">▤</button></div>
+    <div class="cgrid" style="--cols:${ui.cols}">${CAMS.map(c=>`<div class="cam" data-act="cam" data-a="${esc(c.id)}" data-n="${esc(c.n.toLowerCase())}"><div class="ch"><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2a6de0"/><path d="M7 13l3-5 3 4 2-2 3 5" stroke="#fff" stroke-width="1.6" fill="none"/></svg><span>${esc(c.n)}</span></div>${vid(c)}<div class="cf"><span># de pessoas <b data-pp="${esc(c.id)}" style="margin-left:6px">0</b></span><span class="tag">Interior</span></div></div>`).join('')}</div>`,
+  upd:s=>{CAMS.forEach(c=>{const el=$(`[data-pp="${c.id}"]`);if(el)el.textContent=camPeople(c,s)});filterCams()}};
+function filterCams(){const q=ui.camQ.trim().toLowerCase();let n=0;$$('.cam[data-n]').forEach(el=>{const ok=!q||el.dataset.n.includes(q);el.style.display=ok?'':'none';if(ok)n++});const cn=$('#camN');if(cn)cn.textContent=`Exibindo ${n?1:0} - ${n} de ${CAMS.length}`}
+
+/* ---- Vista Ejecutiva ---- */
+R['vista-ejecutiva']={t:'Vista Ejecutiva',rail:'bi',grp:'ava',
+  html:()=>`<div class="card hdr" style="margin-bottom:10px"><div class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div><div style="flex:1"></div><span class="live">AO VIVO</span></div><div data-live="m"></div>`,
+  live:{m:s=>{const cxc=scCol(s.cxNow);return `<div class="row k6">
+    ${kpi('Visitantes hoje · grupo',fmt(s.total),chg(s.total,s.wUntil,' vs mesma data sem ant'),'','dk')}
+    ${kpi('Permanência média',`${Math.round(s.dw)}<small>min</small>`,'Sem paralelo de 30 dias','#2fae7e')}
+    ${kpi('Score CX · grupo',Math.round(s.cxNow),scLab(s.cxNow),'var(--blue)')}
+    ${kpi('Shoppings em alerta','0<small>/1</small>','Sem shoppings em alerta','var(--amber)')}
+    <div class="card kpi" style="border-left-color:#d22b36"><div class="lb">Status dos shoppings · grupo</div><div style="display:flex;gap:14px;margin-top:4px"><div><div class="kv" style="font-size:18px;color:#d22b36">0</div><div class="sub">CRÍTICO</div></div><div><div class="kv" style="font-size:18px;color:var(--amber)">0</div><div class="sub">ATENÇÃO</div></div><div><div class="kv" style="font-size:18px;color:var(--blue)">1</div><div class="sub">NORMAL</div></div></div></div>
+    <div class="card kpi" style="border-left-color:var(--green)"><div class="lb">Líder do dia</div><div style="font-weight:700;font-size:13px;margin:4px 0">${esc(D.meta.site)}</div><div class="sub">${chg(s.total,s.wUntil,' vs mesma data sem ant')}</div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;align-items:start">
+      <div class="card dk"><div class="ttl"><div><b style="font-size:14px">GRUPO</b><div class="sub">1 centros comerciais</div></div><span class="pill" style="border:1px solid #2fae7e;color:#5fe0aa">PORTFÓLIO</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:end"><div><div class="kv">${fmt(s.total)}</div><div class="lb">Visitantes do grupo</div></div><div style="text-align:right"><div class="kv" style="color:#5fe0aa">${Math.round(s.cxNow)}</div><div class="lb">${scLab(s.cxNow)}</div></div></div>
+        <div class="sub" style="margin:4px 0">${chg(s.total,s.wUntil,' vs mesma data sem ant')}</div>${fig(60,(W,H)=>lines(W,H,{labels:hourLabs.slice(0,8),lines:[{vals:cut(s.byHour.slice(0,8),s.h),c:'#5fe0aa',area:1}],noAxis:1}))}
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:6px;color:#aab0ba"><span>Permanência <b style="color:#fff">${Math.round(s.dw)} min</b></span><span>Sem alertas</span></div></div>
+      <div class="card" style="border-left:3px solid var(--green)"><div class="ttl"><b style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(D.meta.site)}</b><span class="pill" style="border:1px solid #9fd8c0;color:var(--green)">NORMAL</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:end"><div><div class="kv">${fmt(s.total)}</div><div class="lb">Visitantes hoje</div></div><div style="text-align:right"><div class="kv" style="color:${cxc}">${Math.round(s.cxNow)}</div><div class="lb">${scLab(s.cxNow)}</div></div></div>
+        <div class="sub" style="margin:4px 0">${chg(s.total,s.wUntil,' vs mesma data sem ant')}</div>${fig(60,(W,H)=>lines(W,H,{labels:hourLabs.slice(0,8),lines:[{vals:cut(s.byHour.slice(0,8),s.h),c:'var(--green)',area:1}],noAxis:1}))}
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:6px;color:var(--mut)"><span>Pico <b style="color:var(--ink)">${pad(s.peakH)}:00</b></span><span>Sem alertas</span></div></div>
+      <div class="card" style="grid-column:span 1;min-height:260px"><div class="ttl"><div><b style="font-size:13px">Ranking de shoppings · hoje</b><div class="sub">Comparação entre sedes do portfólio</div></div><span class="pill" style="background:#1b1e24;color:#fff">VISITANTES</span></div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:16px"><b style="color:var(--green)">1</b><div style="flex:1"><div style="display:flex;justify-content:space-between;font-weight:700;font-size:11px"><span>${esc(D.meta.site)}</span><span>${fmt(s.total)}</span></div><div class="bar" style="margin-top:4px"><i style="width:100%;background:var(--green)"></i></div></div><span style="font-size:10px">${chg(s.total,s.wUntil)}</span></div></div>
+    </div>`}}};
+
+/* ---- Panorama general ---- */
+R.panorama={t:'Panorama general',rail:'bi',grp:'ava',
+  html:()=>hdr('VIZ · Analytics',`${esc(D.meta.site.toUpperCase())} · VISÃO ANALÍTICA`,`${sedeSel()}<div class="fld"><label>Câmera / linha</label><select class="sel"><option>Todas as câmeras</option>${ACCESS.map(a=>`<option>${esc(a.n)}</option>`).join('')}</select></div>`)+`<div data-live="m"></div>`,
+  live:{m:s=>{const yH=D.history.yHourly,last=s.byHour[s.h],prev=s.h?s.byHour[s.h-1]:0,act=ACCESS.filter(a=>s.accH[a.n][s.h]>0).length;
+    return `<div class="row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="card" style="grid-column:span 2;background:linear-gradient(180deg,#f4f8fd,#fff)"><div class="lb">Entradas hoje</div><div style="display:flex;gap:14px;align-items:end"><div class="kv" style="font-size:38px;color:var(--blue)">${fmt(s.total)}</div><div style="flex:1">${fig(40,(W,H)=>cols(W,H,{labels:hourLabs,groups:[{vals:s.byHour.map((v,i)=>i<=s.h?v:null),c:i=>i===s.h?'#1a9e5a':'#7fb3ea'}],noAxis:1,max:Math.max(4,...s.byHour)}))}</div></div><div class="sub">${fmt(s.yUntil)} vs. ontem até agora ${chg(s.total,s.yUntil)}</div></div>
+      ${kpi('Pessoas dentro',fmt(s.inside),`${Math.round(s.inside/s.cap*100)}% de capacidade`)}
+      ${kpi('Entradas · hora atual',last,`${last-prev>=0?'+':''}${last-prev} vs hora anterior`)}
+      ${kpi('Hora de pico hoje',`${s.peakH}h`,`${s.byHour[s.peakH]} entradas`)}
+      ${kpi('Permanência média',`${Math.round(s.dw)}<small>min</small>`,'vs. ontem: estável')}
+      ${kpi('Entradas ativas',act,`de ${ACCESS.length} acessos com fluxo nesta hora`)}</div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px;align-items:start" class="pg2">
+      <div><div class="card" style="margin-bottom:10px"><div class="ttl"><div><b>Entradas por hora</b><div class="sub">Hoje · comparado com ontem</div></div><div style="display:flex;gap:12px;text-align:right;font-size:10px"><div><b style="font-size:13px">${fmt(s.total)}</b><div class="sub">HOJE</div></div><div><b style="font-size:13px">${fmt(sum(yH))}</b><div class="sub">ONTEM</div></div><div><b style="font-size:13px;color:var(--blue)">${s.peakH}h</b><div class="sub">PICO</div></div></div></div>
+        ${fig(260,(W,H)=>cols(W,H,{labels:hourLabs,groups:[{vals:yH,c:'#e1e5ea'},{vals:s.byHour.map((v,i)=>i<=s.h?v:null),c:i=>i===s.h?'#0b5fb5':'var(--blue2)'}],overlap:1,gw:.7,over:[{vals:yH,c:'#9aa1ab',dash:1}]}))}
+        <div class="sub" style="display:flex;gap:12px;margin-top:4px"><span><b style="color:var(--blue)">━</b> Hoje</span><span>┅ Ontem</span><span style="margin-left:auto">00h – ${pad(s.h)}h</span></div></div>
+        <div class="card"><div class="ttl"><span class="lb">Entradas por ponto de acesso</span><span class="sub">hoje · ${ACCESS.length} acessos</span></div><div class="list">${ACCESS.map(a=>{const p=s.total?s.accN[a.n]/s.total*100:0;return `<div><div style="flex:1"><b style="font-size:11px">${esc(a.n)}</b><div class="sub">Regra: principal</div></div><b style="font-size:15px">${s.accN[a.n]}</b><div style="width:70px"><div class="sub" style="text-align:right">${p.toFixed(1)}%</div><div class="bar"><i style="width:${p}%;background:var(--blue)"></i></div></div></div>`}).join('')}</div></div></div>
+      <div class="card"><div class="ttl"><div><span class="lb">Visão por entradas · uso do espaço por hora</span><div class="sub">${ACCESS.length} acessos · sparkline: % uso por hora do dia</div></div></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">${ACCESS.map(a=>{const u=Math.round(s.accH[a.n][s.h]/a.cap*100),c=u>100?'#d22b36':'var(--green)',ys=D.history.accessAvgDay[a.n]||1,yv=s.yUntil*ys/sum(Object.values(D.history.accessAvgDay));
+          return `<div class="card" style="border-left:3px solid ${c};padding:10px"><div class="ttl"><div><b style="font-size:11px">${esc(a.n)}</b><div class="sub">cap. ${a.cap}</div></div><b style="color:${c};font-size:15px">${u}%</b></div><div style="display:flex;justify-content:space-between;font-size:10px"><b>${s.accH[a.n][s.h]} / ${a.cap}</b><span class="sub">pico ${s.accH[a.n].indexOf(Math.max(...s.accH[a.n]))}h</span></div>
+          ${fig(80,(W,H)=>lines(W,H,{labels:H24.map(h=>h%6===0?pad(h)+'h':''),lines:[{vals:cut(s.accH[a.n],s.h),c,area:1}],noAxis:1}))}<div class="sub" style="display:flex;justify-content:space-between"><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>23h</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:9.5px;margin-top:4px">${chg(s.accN[a.n],yv,' vs. ontem')}<span class="sub">${s.accN[a.n]} visitas hoje</span></div></div>`}).join('')}</div></div>
+    </div>`}}};
+
+/* ---- Afluencia Portafolio ---- */
+const filtros=(extra='')=>`<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px">${extra}<div class="fld"><label>Centro comercial</label><select class="sel"><option>Todos os centros</option></select></div><div class="fld"><label>Câmera</label><select class="sel"><option>Todas</option>${CAMS.map(c=>`<option>${esc(c.n)}</option>`).join('')}</select></div><div class="fld"><label>Linha de acesso</label><select class="sel"><option>Todas</option>${ACCESS.map(a=>`<option>${esc(a.n)}</option>`).join('')}</select></div><button class="sel" style="margin-left:auto;min-width:0">↻ Limpar filtros</button></div>`;
+R.portafolio={t:'Afluencia Portafolio',rail:'bi',grp:'ava',
+  html:()=>hdr('Afluência · Portfólio','VISÃO DE GRUPO · 1 CENTROS COMERCIAIS','<span class="pill" style="background:#effaf5;border:1px solid #9fd8c0;color:var(--green);padding:5px 9px">● OPERAÇÃO NORMAL</span>')+filtros(`<div class="fld"><label>Data</label><span class="sel">${ddmm(dShift(-6))}/${TODAY.getFullYear()} – ${ddmm(TODAY)}/${TODAY.getFullYear()}</span></div><div class="fld"><label>Dia da semana</label><select class="sel" style="min-width:80px"><option>Todos</option></select></div><div class="fld"><label>Horas</label><select class="sel" style="min-width:80px"><option>Todas</option></select></div>`)+`<div data-live="m"></div>`,
+  live:{m:s=>{const days=[...D.history.daily,s.total],labs=days.map((_,i)=>ddmm(dShift(i-days.length+1))),avg=sum(days)/days.length,mx=Math.max(...days),mn=Math.min(...days),aad=D.history.accessAvgDay,tA=sum(Object.values(aad)),a30=D.history.avg30Hourly,pk=a30.indexOf(Math.max(...a30));
+    return `<div class="row k6">${kpi('Afluência total · média dia',fmt(avg),chg(avg,avg*1.29,' vs semana anterior'),'','dk')}${kpi('Acesso geral',fmt(avg),'100% do total · média dia','var(--green)')}${kpi('Estacionamento','0','0% do total · média dia','var(--blue2)')}
+      <div class="card kpi" style="border-left-color:#7a5cd6"><div class="lb">Split de canal</div><b style="font-size:13px">Acesso vs Estac.</b><div class="bar" style="margin:6px 0"><i style="width:100%;background:var(--green)"></i></div><div class="sub">100% · 0%</div></div>
+      ${kpi('Hora pico · afluência',`${pk}<small>h</small>`,`${a30[pk]} pessoas/h · pico do toda`,'var(--amber)')}</div>
+    <div class="card" style="margin-bottom:10px"><div class="ttl"><div><span class="lb">Pessoas por dia · portfólio</span><div class="sub">Afluência consolidada diária · ${labs[0]} – ${labs.at(-1)} (hoje parcial, ao vivo)</div></div><div style="display:flex;gap:12px;text-align:right;font-size:10px"><div><b style="color:var(--green);font-size:13px">${fmt(mx)}</b><div class="sub">MÁXIMO</div></div><div><b style="font-size:13px">${fmt(avg)}</b><div class="sub">MÉDIA</div></div><div><b style="color:#d22b36;font-size:13px">${fmt(mn)}</b><div class="sub">MÍNIMO</div></div></div></div>
+      ${fig(220,(W,H)=>cols(W,H,{labels:labs,groups:[{vals:days,c:i=>i===days.length-1?'#2fae7e':'#1f9c70'}],gw:.55,skip:1}))}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+      <div class="card"><span class="lb">Detalhe por centro comercial</span><div class="sub">Média dia · ordem por afluência</div><div style="display:flex;gap:8px;align-items:center;border:1px solid #f2b3ba;background:#fff6f7;border-radius:6px;padding:8px;margin-top:10px"><b>1</b><div style="flex:1"><b style="font-size:11px">${esc(D.meta.site)}</b><div class="bar" style="margin-top:4px"><i style="width:100%;background:#d22b36"></i></div></div><div style="text-align:right"><b>${fmt(avg)}</b><div class="sub">${fmt(sum(days))}/sem</div></div></div><div style="display:flex;justify-content:space-between;margin-top:80px;font-size:10px"><span class="lb">Total portfólio</span><b>${fmt(avg)}</b></div></div>
+      <div class="card"><span class="lb">Acesso geral</span><div class="sub">Entradas de pedestres por acesso</div><div style="display:flex;align-items:center;gap:14px;margin:10px 0">${donut(90,[{v:1,c:'var(--green)'}],'<text x="45" y="50" text-anchor="middle" style="font:700 16px Poppins">100%</text>',10)}<div><div class="kv" style="color:var(--green)">${fmt(avg)}</div><div class="sub">MÉD pessoas / dia</div></div></div>
+        <table class="t"><tr><th>Acesso</th><th>Méd dia</th><th>%</th></tr>${ACCESS.map(a=>`<tr><td><span style="color:var(--green)">●</span> ${esc(a.n)}</td><td>${aad[a.n]}</td><td>${(aad[a.n]/tA*100).toFixed(1)}%</td></tr>`).join('')}</table></div>
+      <div class="card"><span class="lb">Estacionamento</span><div class="sub">Entradas dos níveis de estacionamento</div><div style="display:flex;align-items:center;gap:14px;margin:10px 0">${donut(90,[],'<text x="45" y="50" text-anchor="middle" style="font:700 16px Poppins;fill:#999">0%</text>',10)}<div><div class="kv" style="color:var(--blue2)">0</div><div class="sub">MÉD pessoas / dia</div></div></div><p class="empty">Sem correspondências para este filtro.</p></div>
+      <div class="card"><span class="lb">Méd pessoas por hora</span><div class="sub">Padrão horário médio · portfólio</div>${fig(170,(W,H)=>cols(W,H,{labels:H24.map(pad),groups:[{vals:a30,c:'var(--blue)'}],skip:3}))}
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${[['Abertura útil','09h'],['Pico tarde',`${pk}h · ${a30[pk]}`],['Vale noturno',`${a30.indexOf(Math.min(...a30))}h · ${Math.min(...a30)}`]].map(([a,b])=>`<div class="card" style="padding:6px 8px"><div class="lb">${a}</div><b>${b}</b></div>`).join('')}</div></div>
+    </div>`}}};
+
+/* ---- Afluencia Anual ---- */
+R.anual={t:'Afluencia Anual',rail:'bi',grp:'ava',
+  html:()=>hdr('Afluência Anual · Detalhe por Centro','MATRIZ CENTRO × MÊS · 1 CENTROS')+filtros(`<div class="fld"><label>Ano</label><select class="sel" style="min-width:80px"><option>${TODAY.getFullYear()}</option></select></div><div class="fld"><label>Mês</label><select class="sel" style="min-width:80px"><option>Todos</option></select></div>`)+`<div data-live="m"></div>`,
+  live:{m:s=>{const m0=TODAY.getMonth(),mv=Array(12).fill(0);Object.entries(D.history.monthsBack).forEach(([k,v])=>{const m=m0+ +k;if(m>=0)mv[m]=v});
+    const dIn=D.history.daily.filter((_,i,a)=>dShift(i-a.length).getMonth()===m0);mv[m0]=sum(dIn)+s.total;const tot=sum(mv),act=mv.map((v,i)=>({v,i})).filter(x=>x.v>0),best=act.reduce((a,b)=>b.v>a.v?b:a),low=act.reduce((a,b)=>b.v<a.v?b:a),mx=best.v;
+    const heat=v=>v?`background:rgba(23,153,106,${(.08+v/mx*.45).toFixed(2)})`:'';
+    const cell=(v,i)=>{const p=i>0?mv[i-1]:0;return `<td style="${heat(v)}">${v?`<span class="${v>=p?'up':'dn'}" style="font-size:8px">${v>=p?'▲':'▼'}</span> `:''}${fmt(v)}</td>`};
+    return `<div class="row k6">${kpi(`Afluência total · ${TODAY.getFullYear()}`,fmt(tot),`${fmt(tot)} visitas · 1 centros`,'','dk')}${kpi('Centro líder',`<span style="font-size:13px;display:block;line-height:1.3">${esc(D.meta.site)}</span>`,'100,0% do total','var(--green)')}${kpi('Melhor mês · portfólio',`<span style="font-size:18px">${MESL[best.i]}</span>`,`${fmt(best.v)} visitas`,'var(--blue)')}${kpi('Mês mais baixo · portfólio',`<span style="font-size:18px">${MESL[low.i]}</span>`,`${fmt(low.v)} visitas · mês em curso`,'#d22b36')}${kpi('Média mensal · portfólio',fmt(tot/act.length),'por mês · por centro','var(--amber)')}</div>
+    <div class="card" style="margin-bottom:10px"><div class="ttl"><div><b>Detalhe por centro comercial · Portfólio completo</b><div class="sub">Setas = variação vs mês anterior · mês em curso atualiza ao vivo</div></div></div><div class="scroll" style="overflow-x:auto">
+      <table class="t"><tr><th>Mall</th>${MES.map(m=>`<th>${m}</th>`).join('')}<th>Tendência</th><th>Total</th></tr>
+      <tr><td><span style="color:var(--green)">●</span> ${esc(D.meta.site)}</td>${mv.map(cell).join('')}<td><svg width="60" height="18">${(()=>{const p=mv.map((v,i)=>`${i*5},${16-v/mx*14}`);return `<polyline points="${p.join(' ')}" fill="none" stroke="var(--green)" stroke-width="1.5"/>`})()}</svg></td><td><b>${fmt(tot)}</b></td></tr>
+      <tr class="tot"><td>TOTAL PORTFÓLIO</td>${mv.map(v=>`<td>${fmt(v)}</td>`).join('')}<td></td><td>${fmt(tot)}</td></tr></table></div></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:10px" class="an4">
+      <div class="card"><span class="lb">Sazonalidade do portfólio · visitas por mês</span>${fig(120,(W,H)=>cols(W,H,{labels:MES,groups:[{vals:mv.map(v=>v||mx*.03),c:i=>i===best.i?'#17996a':i===m0?'#d08a10':'#9bd6bd'}],noAxis:1,gw:.8}))}<div style="display:flex;justify-content:space-between" class="sub">${MES.map(m=>`<span>${m}</span>`).join('')}</div></div>
+      <div class="card"><span class="lb">Concentração</span><div class="kv" style="color:var(--green);font-size:20px;margin-top:10px">100,0%</div><div class="sub">do tráfego anual é gerado pelos 3 centros top</div></div>
+      <div class="card"><span class="lb">Maior impulso 2º semestre</span><div class="kv" style="color:var(--green);font-size:20px;margin-top:10px">0,0%</div><div class="sub">${esc(D.meta.site)} acelerou no 2º semestre</div></div>
+      <div class="card"><span class="lb">Maior desaceleração 2º semestre</span><div class="kv" style="color:#d22b36;font-size:20px;margin-top:10px">0,0%</div><div class="sub">${esc(D.meta.site)} perdeu tração no 2º semestre</div></div></div>`}}};
+
+/* ---- Análisis de género ---- */
+R.genero={t:'Análisis de género',rail:'bi',grp:'ava',
+  html:()=>hdr(`Análise de Gênero — ${esc(D.meta.site.split(' - ')[0].toUpperCase())}`,'DISTRIBUIÇÃO POR GÊNERO · POR HORA · POR ZONA · POR SEMANA',sedeSel())+`<div data-live="m"></div>`,
+  live:{m:s=>{const g=s.g,T=s.total||1,gy=D.history.genderY,yT=sum(Object.values(gy)),wd=(TODAY.getDay()+6)%7,wk=D.history.weekdayGender.map((v,i)=>i===wd?[v[0]+g.F,v[1]+g.M]:v);
+    const row=(k,lab,c)=>`<div class="card" style="padding:8px 10px;margin-top:8px"><div style="display:flex;justify-content:space-between"><b style="color:${c};font-size:11px">${lab}</b><b style="color:${c};font-size:18px">${(g[k]/T*100).toFixed(1)}%</b></div><div class="bar"><i style="width:${g[k]/T*100}%;background:${c}"></i></div><div class="sub">${g[k]} pessoas · ${chg(g[k],gy[k]*s.yUntil/yT,' vs ontem')}</div></div>`;
+    const hb=s.gH.map(x=>x.F+x.M),bal=hb.map((v,i)=>v?Math.abs(s.gH[i].F-s.gH[i].M)/v:9),bi=bal.indexOf(Math.min(...bal));
+    return `<div style="display:grid;grid-template-columns:minmax(200px,.8fr) minmax(0,2fr) minmax(220px,.9fr);gap:10px;align-items:start" class="g3">
+      <div class="card"><span class="lb">Distribuição global · hoje</span><div style="margin:12px 0">${donut(150,[{v:g.F,c:'var(--pink)'},{v:g.M,c:'var(--blue)'},{v:g.U,c:'#d4d8de'}],`<text x="75" y="70" text-anchor="middle" class="tx">Visitantes</text><text x="75" y="92" text-anchor="middle" style="font:700 24px Poppins">${s.total}</text><text x="75" y="106" text-anchor="middle" class="tx">hoje</text>`,20)}</div>
+        ${row('F','Mulheres','var(--pink)')}${row('M','Homens','var(--blue)')}${row('U','Indeterminado','#9aa1ab')}
+        <div class="card" style="padding:8px 10px;margin-top:8px;background:#f2f5fb"><div class="lb">Razão média do dia</div><b style="font-size:20px">${g.M?(g.F/g.M).toFixed(1):'0'}</b> <span class="sub">mulheres por homem</span><div class="sub">Hora mais equilibrada: ${pad(bi)}:00 h</div></div></div>
+      <div><div class="card" style="margin-bottom:10px"><div class="ttl"><div><span class="lb">Pessoas por hora — hoje</span><div class="sub">Em que momento do dia há mais mulheres ou homens</div></div><div class="sub"><b style="color:var(--pink)">■</b> Mulheres <b style="color:var(--blue)">■</b> Homens</div></div>
+        ${fig(220,(W,H)=>cols(W,H,{labels:hourLabs,groups:[{vals:s.gH.map(x=>x.F),c:'var(--pink)'},{vals:s.gH.map(x=>x.M),c:'var(--blue)'}],gw:.7}))}</div>
+        <div class="card"><div class="ttl"><div><span class="lb">Pessoas por dia da semana</span><div class="sub">Quais dias têm mais visitas de mulheres vs homens</div></div><span class="pill" style="border:1px solid var(--line)">Hoje: ${WD[wd]} (ao vivo)</span></div>
+        ${fig(230,(W,H)=>cols(W,H,{labels:WD.map(d=>W<520?d.slice(0,3):d),groups:[{vals:wk.map(x=>x[0]),c:'#e58aa1'},{vals:wk.map(x=>x[1]),c:'#6aa8e8'}],gw:.6,skip:1}))}</div></div>
+      <div class="card"><div class="ttl"><div><b>Gênero por zona — agora</b><div class="sub">${ACCESS.length} zonas · qual gênero predomina em cada área</div></div></div>${ACCESS.map(a=>{const x=s.gA[a.n],t=x.F+x.M+x.U;const pf=t?x.F/t*100:0,pm=t?x.M/t*100:0;
+        return `<div class="card" style="padding:8px 10px;margin-top:8px"><div class="ttl" style="margin:0"><div><b style="font-size:10.5px">${esc(a.n)}</b><div class="sub">M: ${pf.toFixed(1)}% · H: ${pm.toFixed(1)}%</div></div><span class="pill" style="border:1px solid var(--line)">Domina: ${pf>pm?'Mulher':pm>pf?'Homem':'Igual'}</span></div>
+        <div style="display:flex;height:18px;border-radius:5px;overflow:hidden;background:#eef0f3;font-size:9px;color:#fff;font-weight:700">${t?`<div style="width:${pf}%;background:var(--pink);display:grid;place-items:center">${pf>12?pf.toFixed(1)+'%':''}</div><div style="width:${pm}%;background:var(--blue);display:grid;place-items:center">${pm>12?pm.toFixed(1)+'%':''}</div><div style="flex:1;background:#c9ced6"></div>`:''}</div></div>`}).join('')}</div>
+    </div>`}}};
+
+/* ---- Experiencia del Cliente ---- */
+R.experiencia={t:'Experiencia del Cliente',rail:'bi',grp:'ava',
+  html:()=>hdr(`Centro Comercial ${esc(D.meta.site)}`,'',sedeSel())+`<div data-live="m"></div>`,
+  live:{m:s=>{const h=D.history,today=H24.map(i=>i<s.h?D.cx.global[i]:i===s.h?s.cxNow:null);
+    const ytd=h.cxY[s.h],a30=h.cx30[s.h],best=D.cx.global.slice(0,s.h+1),bi=best.indexOf(Math.max(...best));
+    let zs=s.zc.map(z=>({...z,cat:z.s>=70?'exc':z.s>=40?'reg':'cri'}));
+    const cnt={all:zs.length,cri:zs.filter(z=>z.cat==='cri').length,reg:zs.filter(z=>z.cat==='reg').length,exc:zs.filter(z=>z.cat==='exc').length};
+    if(ui.cxTab!=='all')zs=zs.filter(z=>z.cat===ui.cxTab);
+    zs.sort({sev:(a,b)=>a.s-b.s,score:(a,b)=>b.s-a.s,vis:(a,b)=>b.v-a.v,tmp:(a,b)=>b.d-a.d}[ui.cxSort]);
+    const tb=(k,l,c)=>`<button class="${ui.cxTab===k?'on':''}" data-act="cxTab" data-a="${k}" style="${c&&ui.cxTab!==k?`color:${c}`:''}">${l} ${cnt[k]}</button>`,sb=(k,l)=>`<button class="${ui.cxSort===k?'on':''}" data-act="cxSort" data-a="${k}">${l}</button>`;
+    return `<div class="card" style="margin-bottom:10px"><div class="ttl"><div><b>Score por hora</b><div class="sub">Hoje vs. ontem vs. média de 30 dias · ponderado por volume de visitantes</div></div><div class="sub"><b style="color:var(--green)">━</b> Hoje <b style="color:#1f4f9a">━</b> Ontem ┅ Média de 30 dias</div></div>
+      ${fig(220,(W,H)=>lines(W,H,{labels:H24.map(i=>i+'h'),max:100,lines:[{vals:h.cx30,c:'#9aa1ab',dash:1,w:1.3},{vals:h.cxY,c:'#1f4f9a',dots:1},{vals:today,c:'var(--green)',area:1,dots:1,w:2.2}],now:s.h,nowVal:s.cxNow,nowLab:`AGORA · ${s.cxNow}`}))}</div>
+    <div style="display:grid;grid-template-columns:minmax(200px,.6fr) minmax(0,2fr);gap:10px;align-items:start" class="g2">
+      <div class="card" style="text-align:center"><span class="lb">Score CX · global do shopping</span><div style="margin:16px 0">${(()=>{const r=72,c=2*Math.PI*r;return `<svg width="170" height="170" viewBox="0 0 170 170" style="display:block;margin:auto"><circle cx="85" cy="85" r="${r}" fill="none" stroke="#eef0f3" stroke-width="12"/><circle cx="85" cy="85" r="${r}" fill="none" stroke="${scCol(s.cxNow)}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${f1(c*s.cxNow/100)} ${f1(c)}" transform="rotate(-90 85 85)"/><text x="85" y="88" text-anchor="middle" style="font:700 38px Poppins;fill:${scCol(s.cxNow)}">${s.cxNow}</text><text x="85" y="106" text-anchor="middle" class="tx">de 100</text></svg>`})()}<span class="pill" style="background:#e9f5ec;color:${scCol(s.cxNow)}">${scLab(s.cxNow)}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:10px"><div><div class="sub">VS ONTEM</div><span class="${s.cxNow>=ytd?'up':'dn'}">${s.cxNow>=ytd?'▲ +':'▼ '}${f1(s.cxNow-ytd)}</span></div><div><div class="sub">VS MÉD. 30D</div><span class="${s.cxNow>=a30?'up':'dn'}">${s.cxNow>=a30?'▲ +':'▼ '}${f1(s.cxNow-a30)}</span></div><div><div class="sub">MELHOR HORA</div><b>${bi}h · ${best[bi]}</b></div></div></div>
+      <div class="card"><div class="ttl"><div><b>Score por zona · ${cnt.all} zonas monitoradas</b><div class="sub">Ordem: severidade · cada zona vs. seu benchmark histórico</div></div></div>
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><div class="tabs">${tb('all','TODAS')}${tb('cri','CRÍTICO','#d22b36')}${tb('reg','REGULAR','var(--amber)')}${tb('exc','EXCELENTE','var(--green)')}</div><div class="tabs">${sb('sev','POR SEVERIDADE')}${sb('score','POR SCORE')}${sb('vis','POR VISITANTES')}${sb('tmp','POR TEMPO')}</div></div>
+        <div class="cx" style="max-height:420px;overflow:auto">${zs.map(z=>`<div style="border-left-color:${scCol(z.s)}"><span class="sc" style="color:${scCol(z.s)}">${z.s}</span><span><div class="nm" title="${esc(z.n)}">${esc(z.n)}</div><div class="sub">Serviços</div></span><span class="c o">${z.s}<small>SCORE</small></span><span class="c o">${dwell(z.d)}<small>TEMPO</small></span><span class="c">${z.v}<small>VISITANTES</small></span></div>`).join('')||'<p class="empty">Nenhuma zona nesta categoria.</p>'}</div></div>
+    </div>`}}};
+
+/* ---- Aforo y Densidad ---- */
+R.aforo={t:'Aforo y Densidad por zona',rail:'bi',grp:'ava',
+  html:()=>`<div data-live="h"></div><div data-live="m"></div>`,
+  live:{h:s=>{const n=s.zc.filter(z=>z.occ/z.cap>=.6).length;return hdr(`${esc(D.meta.site.split(' - ')[0].toUpperCase().replace(' ','_'))} · Capacidade e Densidade por Zona`,'VIZ · OPERAÇÃO EM TEMPO REAL',`<span class="pill" style="background:${n?'#fdf3e1':'#effaf5'};border:1px solid ${n?'#f1d29a':'#9fd8c0'};color:${n?'var(--amber)':'var(--green)'};padding:6px 12px;font-size:11px">● ${n?'ATENÇÃO':'NORMAL'} <span style="font-weight:500">· ${n} zonas em observação</span></span>${sedeSel()}<div class="fld"><label>Zonas</label><span class="sel" style="min-width:40px">${ZONES.length}</span></div>`)},
+    m:s=>{const h=D.history,pct=s.inside/s.cap*100,yv=h.occY[s.h],pk=s.occH.reduce((a,v,i)=>v!=null&&v>s.occH[a]?i:a,0);const lv=z=>{const p=z.occ/z.cap;return p>=.8?2:p>=.6?1:0};const c=[0,1,2].map(k=>s.zc.filter(z=>lv(z)===k).length);
+    return `<div style="display:grid;grid-template-columns:minmax(220px,.7fr) minmax(0,2fr);gap:10px;margin-bottom:10px" class="g2">
+      <div class="card"><span class="lb">Pessoas dentro · agora</span><div class="kv" style="font-size:44px">${s.inside}</div><div class="sub">de ${s.cap} capacidade total</div><div class="bar" style="margin:8px 0;height:6px"><i style="width:${pct}%;background:linear-gradient(90deg,#2fae7e,#d08a10,#d22b36)"></i></div>
+        <div style="display:flex;justify-content:space-between"><b>${Math.round(pct)}% ocupação</b><span class="sub">Pico de hoje: ${pad(pk)}:00</span></div><div class="sub">mesma hora ontem · ${chg(s.inside,yv)}</div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:10px 0"><span class="lb">Visitantes hoje · acumulado</span><div style="display:flex;justify-content:space-between;align-items:end"><div class="kv">${s.total}</div><span style="font-size:10px">${chg(s.total,s.yUntil,' vs ontem')}</span></div></div>
+      <div class="card"><div class="ttl"><div><b>Pessoas dentro · hora a hora</b><div class="sub">Hoje vs média dos últimos 30 dias · banda ±1σ</div></div><div class="sub"><b style="color:var(--green)">━</b> Hoje ┅ Média de 30 dias <span style="color:#c9ced6">■</span> Banda ±1σ</div></div>
+        ${fig(200,(W,H)=>lines(W,H,{labels:H24.map(pad),band:[h.occ30.map((v,i)=>Math.max(0,v-h.occSd[i])),h.occ30.map((v,i)=>v+h.occSd[i])],lines:[{vals:h.occ30,c:'#7b818b',dash:1,w:1.2},{vals:s.occH,c:'var(--green)',w:2.2,area:1}],now:s.h,nowVal:s.inside,nowLab:`AGORA · ${s.inside}`,skip:2}))}</div></div>
+    <div class="card"><div class="ttl"><div><b>Capacidade por zona · ${ZONES.length} zonas</b> <span class="sub">Cor por % de capacidade · atualização automática</span></div><div class="tabs"><span class="pill" style="background:#e9f5ec;color:#146c3c">● ${c[0]} Normal · &lt;60%</span><span class="pill" style="background:#fdf3e1;color:#8a5a00">● ${c[1]} Atenção · 60–80%</span><span class="pill" style="background:#fde8ea;color:#a3141f">● ${c[2]} Saturação · &gt;80%</span></div></div>
+      <div class="zg">${s.zc.map(z=>`<div class="zt zn${lv(z)}"><b title="${esc(z.n)}">${esc(z.n)}</b><div style="display:flex;justify-content:space-between;align-items:end"><span class="n">${z.occ}</span><span class="sub">/${z.cap}</span></div><div style="font-size:9px;font-weight:600">${Math.round(z.occ/z.cap*100)}%</div></div>`).join('')}</div></div>`}}};
+
+/* ---- Intrusión Nocturna ---- */
+const stC={pendente:'#d22b36',atendido:'#1f5fbf',falso:'#17996a'};
+R.intrusion={t:'Intrusión Nocturna',rail:'bi',grp:'seg',
+  html:()=>`<div data-live="h"></div><div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px"><div class="fld"><label>Noite</label><span class="sel">${ddmm(TODAY)}/${TODAY.getFullYear()}</span></div><div class="fld"><label>Hora início</label><select class="sel" style="min-width:70px"><option>23:00</option></select></div><div class="fld"><label>Hora fim</label><select class="sel" style="min-width:70px"><option>07:00</option></select></div><div class="fld"><label>Shopping</label><select class="sel"><option>${esc(D.meta.site)}</option></select></div><div class="fld"><label>Câmera</label><select class="sel"><option>Todas as câmeras</option></select></div><button class="sel" style="margin-left:auto;min-width:0">↻ Limpar filtros</button></div><div data-live="m"></div>`,
+  live:{h:s=>{const p=s.al.filter(a=>a.st==='pendente').length,inW=s.h<7;return hdr(`${esc(D.meta.site)} · Intrusión Nocturna`,`VIZ Malls · Segurança · ${CAMS.length} câmeras · noite em curso`,`<span class="pill" style="border:1px solid var(--line);color:${inW?'var(--green)':'var(--mut)'}">● ${inW?'DENTRO DA JANELA':'FORA DA JANELA'}</span><span class="pill" style="border:1px solid var(--line)">23:00 – 07:00 · PESSOA · VEÍCULO</span><span class="pill" style="padding:6px 12px;font-size:11px;background:${p?'#fde8ea':'#effaf5'};color:${p?'#a3141f':'var(--green)'};border:1px solid ${p?'#f2b3ba':'#9fd8c0'}">● ${p?p+' ALERTAS SEM ATENDIMENTO':'SEM ALERTAS'}</span>`).replace('<span class="live">AO VIVO</span>','')},
+    m:s=>{const al=s.al,n=k=>al.filter(a=>a.st===k).length,tcs=al.filter(a=>a.st!=='pendente').map(a=>a.tc).sort((a,b)=>a-b),med=tcs.length?tcs[Math.floor(tcs.length/2)]:null;
+    const byCam=c=>al.filter(a=>a.cam===c.id),list=(ui.nTab==='all'?al:al.filter(a=>a.st===ui.nTab)).slice().reverse().slice(0,40);
+    const hrs=['23',...[0,1,2,3,4,5,6,7].map(pad)],hv=k=>[0,...[0,1,2,3,4,5,6,7].map(h=>al.filter(a=>a.st===k&&Math.floor(a.t/3600)===h).length)];
+    const tb=(k,l)=>`<button class="${ui.nTab===k?'on':''}" data-act="nTab" data-a="${k}">${l} ${k==='all'?al.length:n(k)}</button>`;
+    return `<div class="row k6">${kpi('Alertas escalados',al.length,'cruzamentos de linha','#9aa1ab')}${kpi('Sem atendimento',`<span style="color:#d22b36">${n('pendente')}</span> <small>em vermelho</small>`,'pendentes de classificação','#d22b36')}${kpi('Atendidos',`<span style="color:#1f5fbf">${n('atendido')}</span> <small>em azul</small>`,`${n('atendido')} intrusão · 0 autorizado`,'#1f5fbf')}${kpi('Falsos positivos',`<span style="color:var(--green)">${n('falso')}</span> <small>classificados</small>`,'sombra, reflexo, funcionário','var(--green)')}${kpi('Intrusões',`${n('atendido')} <small>confirmadas</small>`,'nesta noite')}${kpi('Tempo para classificar',med?`${Math.round(med/60)}<small>min</small>`:'—',`mediana · envio → clique do operador`)}</div>
+    <div style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(240px,1fr);gap:10px;margin-bottom:10px" class="g2">
+      <div class="card"><div class="ttl"><div><b>Câmeras monitoradas</b><div class="sub">cada cartão assume a cor mais urgente dos seus alertas · Ver câmera: seus alertas e ao vivo</div></div><div class="sub"><b style="color:#d22b36">■</b> Sem atendimento <b style="color:#1f5fbf">■</b> Atendido <b style="color:var(--green)">■</b> Falso positivo</div></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">${CAMS.map(c=>{const a=byCam(c),p=a.filter(x=>x.st==='pendente').length,at=a.filter(x=>x.st==='atendido').length,col=p?'#d22b36':at?'#1f5fbf':a.length?'var(--green)':'';const zn=ZONES.filter(z=>z.cam===c.id).length;
+          return `<div class="card" style="padding:8px;${col?`border-color:${col};border-top:3px solid ${col}`:''}"><div style="display:flex;justify-content:space-between" class="sub"><span>${esc(c.id)}</span><span>${zn>1?zn+' zonas':''}</span></div><b style="font-size:10.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.n)}</b><span class="pill" style="background:${col?'#fde8ea':'#f0f2f4'};color:${col||'#8a909a'};margin:4px 0 8px">${a.length?`${p} PEND · ${a.length} TOTAL`:'SEM ALERTAS'}</span><button class="btnl" data-act="cam" data-a="${esc(c.id)}">Ver câmera</button></div>`}).join('')}</div></div>
+      <div class="card"><b>Acompanhamento de alertas</b><div class="sub" style="margin-bottom:8px">${al.length} alertas nesta noite</div><div class="tabs" style="margin-bottom:8px">${tb('pendente','Sem atendimento')}${tb('atendido','Atendidos')}${tb('falso','Falsos positivos')}${tb('all','Todos')}</div>
+        <div style="max-height:360px;overflow:auto">${list.map(a=>`<div data-act="cam" data-a="${esc(a.cam)}" style="cursor:pointer;display:flex;gap:8px;align-items:center;padding:7px 8px;border:1px solid var(--line);border-left:3px solid ${stC[a.st]};border-radius:6px;margin-bottom:5px"><div style="flex:1;min-width:0"><b style="font-size:10.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.type)} · ${esc(camById(a.cam).n)}</b><div class="sub">${esc(a.cam)} · ${esc(a.zone)}</div></div><span class="sub" style="font-weight:600">${hm(a.t)}</span></div>`).join('')||'<p class="empty">Sem alertas com estes filtros nesta noite</p>'}</div></div></div>
+    <div class="card"><div class="ttl"><div><b>Alertas por hora da noite</b><div class="sub">mesmas cores dos cartões</div></div></div>${fig(160,(W,H)=>cols(W,H,{labels:hrs,groups:[{vals:hv('pendente'),c:'#d22b36'},{vals:hv('atendido'),c:'#1f5fbf'},{vals:hv('falso'),c:'#17996a'}],stacked:1,gw:.5,skip:1}))}</div>`}}};
+
+/* ---- Alertas câmaras (monitoramento ao vivo) ---- */
+R['alertas-camaras']={t:'Alertas cámaras',rail:'al',grp:'seg',
+  html:()=>`<div class="card" style="display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:12px" id="alw"><div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b style="font-size:14px;flex:1;min-width:150px">■ Monitoramento ao vivo</b><span class="sel">${esc(D.meta.site)}</span>${[2,3,4].map(n=>`<button class="ico-b ${ui.grid===n?'on':''}" data-act="grid" data-a="${n}" title="${n} colunas">${'▪'.repeat(n)}</button>`).join('')}</div>
+    <div class="cgrid" style="--cols:${ui.grid};gap:8px">${CAMS.map(c=>`<div class="cam" data-act="cam" data-a="${esc(c.id)}" style="border:0;border-radius:8px" data-al="${esc(c.id)}">${vid(c,`<span class="bdg" data-bdg="${esc(c.id)}" hidden></span><div style="position:absolute;left:0;right:0;bottom:0;padding:10px 8px 4px;background:linear-gradient(#0000,#000a);color:#fff;font-weight:700;font-size:10px;z-index:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:44px">▣ ${esc(c.n)}</div>`)}</div>`).join('')}</div></div>
+    <div data-live="side"></div></div>`,
+  live:{side:s=>{const p=s.al.filter(a=>a.st==='pendente'),last=p.at(-1),rec=s.al.slice(-6).reverse();
+    return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="color:#d22b36">● Alerta ativo</b><span class="pill" style="background:#fde8ea;color:#a3141f">${p.length} sem atendimento</span></div>
+      ${last?`<div class="card" style="padding:0;overflow:hidden;border:2px solid #e23a46;cursor:pointer" data-act="cam" data-a="${esc(last.cam)}"><div class="vid" style="aspect-ratio:16/10"><div class="ph">${camOff}<span>${esc(camById(last.cam).n)}</span></div><span class="bdg" style="top:6px;bottom:auto">${hms(last.t)}</span></div><div style="padding:8px"><b style="color:#d22b36;font-size:11px">▲ ${esc(last.type)} câmera ${esc(camById(last.cam).n)}</b><div class="sub">${esc(last.cam)} · ${esc(last.zone)}</div><div class="sub" style="color:#d22b36">sem atendimento · ${Math.max(0,Math.floor((s.t-last.t)/60))} min</div></div></div>`:'<p class="empty">Nenhum alerta pendente</p>'}
+      <div style="display:flex;justify-content:space-between;margin:12px 0 6px"><b style="font-size:11px">Alertas mais recentes</b><a href="#intrusion" style="font-size:10px;color:var(--blue)">Ver todos ›</a></div>
+      ${rec.map(a=>`<div data-act="cam" data-a="${esc(a.cam)}" style="cursor:pointer;display:flex;gap:8px;align-items:center;padding:7px;border:1px solid var(--line);border-radius:7px;margin-bottom:5px"><span style="color:${stC[a.st]}">▲</span><div style="flex:1;min-width:0"><b style="font-size:10px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.type)} câmera ${esc(camById(a.cam).n)}</b><div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.cam)} · ${esc(a.zone)}</div></div><span class="sub">${hm(a.t)}</span></div>`).join('')}`}},
+  upd:s=>{CAMS.forEach(c=>{const p=s.al.filter(a=>a.cam===c.id&&a.st==='pendente').length,b=$(`[data-bdg="${c.id}"]`),t=$(`[data-al="${c.id}"]`);if(b){b.hidden=!p;b.textContent='▲ '+p}if(t)t.classList.toggle('alm',p>0)})}};
+
+/* ---- Mapa ---- */
+R.mapa={t:'Mapa',rail:'mapa',side:false,html:()=>`<div class="card" style="text-align:center;padding:60px 20px"><b style="font-size:15px">Mapa das sedes</b><p class="sub" style="max-width:420px;margin:8px auto">Esta tela não faz parte da demo. Para navegar, use <a href="#cameras">Cámaras</a> ou o menu <a href="#vista-ejecutiva">BI</a>.</p></div>`};
+
+/* ---- Config / controles da demo ---- */
+R.config={t:'Configuração da demo',rail:'cfg',side:false,
+  html:()=>`<div class="cfg" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start">
+    <div class="card"><h3>Relógio da demo</h3><p class="sub">Loop de ${LOOP/3600}h, começando às ${esc(D.meta.recStart)}. Quem abre a demo cai no mesmo ponto do loop (calculado pela hora local). Vídeos e dados seguem este relógio.</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0"><b style="font-size:26px" id="cfgT">--:--:--</b><div class="tabs">${[1,10,60,300].map(v=>`<button data-act="spd" data-a="${v}" class="${clk.speed===v?'on':''}">${v}×</button>`).join('')}</div></div>
+      <input type="range" id="scrub" min="0" max="${LOOP-1}" step="60" aria-label="Posição no loop"><div style="display:flex;justify-content:space-between" class="sub"><span>00:00</span><span>${hm(LOOP-1)}</span></div>
+      <div class="tabs" style="margin-top:10px"><button data-act="seek" data-a="0">Início do loop</button><button data-act="seek" data-a="now">Voltar ao horário sincronizado</button></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="barChk" ${$('#demobar').hidden?'':'checked'}> Mostrar a barra DEMO no canto (atalho: tecla D)</label></div>
+    <div class="card"><h3>Fonte de dados</h3><p>${D.meta.source==='mock'?'<span class="pill" style="background:#fdf3e1;color:#8a5a00">DADOS FICTÍCIOS</span> Nenhum <code>data/demo.json</code> encontrado; usando dados gerados no mesmo formato do export.':'<span class="pill" style="background:#e9f5ec;color:#146c3c">DADOS REAIS</span> Carregados de <code>data/demo.json</code>.'}</p>
+      <table class="t"><tr><th>Item</th><th>Qtd.</th></tr><tr><td>Entradas no loop</td><td>${D.entries.length}</td></tr><tr><td>Zonas com ocupação</td><td>${Object.keys(D.occupancy.zones).length}</td></tr><tr><td>Alertas no loop</td><td>${D.alerts.length}</td></tr><tr><td>Câmeras com vídeo</td><td>${CAMS.filter(vsrc).length} de ${CAMS.length}</td></tr></table></div>
+    <div class="card"><h3>Vídeos por câmera</h3><p class="sub">Defina em <code>meta.videos</code> (MP4 ou HLS .m3u8). Câmeras sem vídeo mostram "Gravação pendente".</p><table class="t" style="table-layout:fixed"><tr><th>Câmera</th><th>Vídeo</th></tr>${CAMS.map(c=>`<tr><td>${esc(c.id)} · ${esc(c.n)}</td><td style="text-align:left;max-width:160px;overflow:hidden;text-overflow:ellipsis">${esc(vsrc(c))||'<span class="sub">—</span>'}</td></tr>`).join('')}</table></div>
+    <div class="card" style="grid-column:1/-1"><h3>Formato dos dados (data/demo.json)</h3><p class="sub">Tempos <code>t</code> em segundos desde o início da gravação (00:00). Datas históricas são relativas a hoje, assim a demo nunca "envelhece".</p><pre>${esc(`{
+  "meta": { "site": "Casino Aladdin - Plaza de Cayzedo", "recStart": "00:00", "loopSec": 28800, "osd": true,
+            "videos": { "CAM-054": "videos/CAM-054/index.m3u8", "CAM-129": "videos/CAM-129.mp4" } },
+  "entries":   [ { "t": 125, "access": "INTERBLOCK / INGRESO PPL2", "cam": "CAM-054", "gender": "M" } ],  // F | M | U
+  "occupancy": { "step": 60, "zones": { "BACCARAT": [0,1,1,2, ...] } },        // pessoas na zona a cada 'step' s
+  "cx":        { "global": [86,80,79,85,75,84,79,86],                           // score por hora do loop
+                 "zones": { "BACCARAT": [ { "s": 80, "d": 3.2, "v": 4 }, ... ] } },  // score, permanência (min), visitantes por hora
+  "alerts":    [ { "t": 3810, "cam": "CAM-054", "zone": "MAQUINA INTERBLOCK", "type": "Intrusión",
+                   "status": "atendido", "tc": 240 } ],                         // atendido | falso | pendente; tc = s até classificar
+  "history": {                                                                  // dados estáticos (antes da gravação)
+    "yHourly": [24 valores], "weekAgoHourly": [24], "avg30Hourly": [24],         // entradas por hora: ontem, sem. anterior, média 30d
+    "daily": [n-6, ..., ontem], "monthsBack": { "-1": 24626, "-2": 35685 },
+    "accessAvgDay": { "INTERBLOCK / INGRESO PPL2": 263 }, "weekdayGender": [[F,M] × 7 seg..dom],
+    "genderY": { "F": 236, "M": 596, "U": 91 }, "cxY": [24], "cx30": [24], "occ30": [24], "occSd": [24], "occY": [24] }
+}`)}</pre></div></div>`};
+
+/* ============================== motor de UI ============================== */
+const main=$('#main');
+const bell=()=>`<button class="bell" data-act="nav" data-a="alertas-camaras" aria-label="Alertas"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><i id="bellN" hidden></i></button>`;
+function render(){
+  const r=R[cur];CH=[];
+  main.innerHTML=(r.t?`<div class="top"><h1>${r.t}</h1>${bell()}</div>`:'')+r.html(S);
+  main.scrollTop=0;
+  $$('.rail a').forEach(a=>a.classList.toggle('on',a.dataset.r===r.rail));
+  const showSide=r.side!==false;$('#side').style.display=showSide?'':'none';$('#tog').style.display=showSide?'':'none';
+  $$('.side .it').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+cur));
+  ['ava','seg'].forEach(g=>{$(`#g-${g}`).classList.toggle('cl',!ui.open[g]);$(`.grp[data-a="${g}"]`).classList.toggle('cl',!ui.open[g])});
+  positionTog();attachVideos(main);
+  const q=$('#camQ');if(q)q.addEventListener('input',e=>{ui.camQ=e.target.value;filterCams()});
+  const sc=$('#scrub');if(sc){sc.addEventListener('input',e=>{setV(+e.target.value);tick()});}
+  const bc=$('#barChk');if(bc)bc.addEventListener('change',e=>toggleBar(e.target.checked));
+  tick();
+}
+function positionTog(){const sd=$('#side'),tg=$('#tog');if(sd.style.display==='none')return;const off=sd.classList.contains('off');tg.style.left=(off?$('.rail').offsetWidth:sd.getBoundingClientRect().right)+'px';tg.style.transform=off?'rotate(180deg)':''}
+function liveAll(){const r=R[cur];CH=[];const sq='[data-live] [style*="overflow:auto"]',keep=$$(sq,main).map(e=>e.scrollTop);if(r.live)$$('[data-live]',main).forEach(el=>{const f=r.live[el.dataset.live];if(f)el.innerHTML=f(S)});$$(sq,main).forEach((e,i)=>{if(keep[i])e.scrollTop=keep[i]});drawFigs(main);r.upd&&r.upd(S)}
+function tick(){
+  const t=vt();S=snap(t);
+  if(!$('#modal').hidden)modalUpd();
+  liveAll();
+  const date=iso(TODAY),ts=`${date} ${hms(t)}`;$$('[data-osd]').forEach(e=>e.textContent=ts);
+  $('#dbT').textContent=hms(t);const ct=$('#cfgT');if(ct)ct.textContent=hms(t);
+  const sc=$('#scrub');if(sc&&document.activeElement!==sc)sc.value=Math.floor(t);
+  $$('#demobar [data-act=spd],.cfg [data-act=spd]').forEach(b=>b.classList.toggle('on',+b.dataset.a===clk.speed));
+  const p=S.al.filter(a=>a.st==='pendente').length,bn=$('#bellN');if(bn){bn.hidden=!p;bn.textContent=p>99?'99+':p}
+  syncVideos(t);
+}
+/* vídeos: MP4 direto, HLS via hls.js quando o navegador não tem suporte nativo */
+let hlsP=null;
+function loadHls(){return hlsP||(hlsP=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js';s.onload=()=>ok(window.Hls);s.onerror=ko;document.head.appendChild(s)}))}
+function attachVideos(root){$$('.vid[data-cam] video',root).forEach(v=>{if(v.dataset.on)return;v.dataset.on=1;const box=v.closest('.vid'),src=vsrc(camById(box.dataset.cam));if(!src)return;
+  v.addEventListener('playing',()=>box.classList.add('has'));v.addEventListener('error',()=>{const t=box.querySelector('.ph span');if(t)t.textContent='Vídeo não encontrado'});v.addEventListener('loadedmetadata',()=>{v.currentTime=vt()%v.duration;v.play().catch(()=>{})});
+  if(/\.m3u8($|\?)/.test(src)&&!v.canPlayType('application/vnd.apple.mpegurl'))loadHls().then(H=>{const h=new H({maxBufferLength:20});h.on(H.Events.ERROR,(e,d)=>{if(d.fatal){const t=box.querySelector('.ph span');if(t)t.textContent='Vídeo não encontrado'}});h.loadSource(src);h.attachMedia(v)}).catch(()=>{});else v.src=src})}
+function syncVideos(t){$$('.vid video').forEach(v=>{if(!v.duration||isNaN(v.duration))return;const tg=t%v.duration,d=Math.abs(v.currentTime-tg);
+  if(clk.speed>8){v.pause();if(d>1)v.currentTime=tg}else{v.playbackRate=clk.speed;if(d>2.5&&d<v.duration-2.5)v.currentTime=tg;if(v.paused)v.play().catch(()=>{})}})}
+/* modal de câmera */
+let mCam=null;
+function openCam(id){mCam=camById(id);const m=$('#modal');m.hidden=false;
+  m.innerHTML=`<div class="mbox" role="dialog" aria-label="${esc(mCam.n)}" style="position:relative"><button class="x" data-act="close" aria-label="Fechar">✕</button><div style="background:#111;display:flex;align-items:center">${vid(mCam).replace('class="vid"','class="vid" style="width:100%"')}</div><div class="mside" id="mside"></div></div>`;
+  attachVideos(m);modalUpd();syncVideos(vt())}
+function modalUpd(){if(!mCam)return;const s=S,a=s.al.filter(x=>x.cam===mCam.id),zs=s.zc.filter(z=>z.cam===mCam.id),acc=ACCESS.find(x=>x.cam===mCam.id);
+  $('#mside').innerHTML=`<div class="sub">${esc(mCam.id)} · ${esc(D.meta.site)}</div><b style="font-size:15px">${esc(mCam.n)}</b><div style="margin:6px 0 12px"><span class="live">AO VIVO</span></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${kpi('# de pessoas',camPeople(mCam,s),acc?'entradas hoje':'agora nas zonas')}${kpi('Alertas hoje',a.length,`${a.filter(x=>x.st==='pendente').length} sem atendimento`,'#d22b36')}</div>
+   ${acc?`<div class="card" style="margin-top:8px"><span class="lb">Linha de acesso</span><b style="display:block;font-size:11px">${esc(acc.n)}</b><div class="sub">${s.accH[acc.n][s.h]} entradas nesta hora · cap. ${acc.cap}</div></div>`:''}
+   ${zs.length?`<div style="margin-top:10px"><span class="lb">Zonas desta câmera</span>${zs.map(z=>`<div style="display:flex;justify-content:space-between;font-size:10.5px;margin-top:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(z.n)}</span><b>${z.occ}/${z.cap}</b></div><div class="bar"><i style="width:${z.occ/z.cap*100}%;background:${z.occ/z.cap>=.8?'#d22b36':z.occ/z.cap>=.6?'var(--amber)':'var(--green)'}"></i></div>`).join('')}</div>`:''}
+   <div style="margin-top:12px"><span class="lb">Últimos alertas</span>${a.slice(-4).reverse().map(x=>`<div style="display:flex;justify-content:space-between;font-size:10.5px;padding:5px 0;border-bottom:1px solid var(--line)"><span><span style="color:${stC[x.st]}">●</span> ${esc(x.type)} · ${esc(x.zone)}</span><b>${hm(x.t)}</b></div>`).join('')||'<p class="sub">Sem alertas.</p>'}</div>`}
+function closeModal(){const m=$('#modal');m.hidden=true;m.innerHTML='';mCam=null}
+function toggleBar(on){$('#demobar').hidden=!on;try{localStorage.setItem('vizdemo',JSON.stringify({bar:on}))}catch(e){}const c=$('#barChk');if(c)c.checked=on}
+
+/* ações */
+const ACT={
+  grp:g=>{ui.open[g]=!ui.open[g];$(`#g-${g}`).classList.toggle('cl',!ui.open[g]);$(`.grp[data-a="${g}"]`).classList.toggle('cl',!ui.open[g])},
+  side:()=>{$('#side').classList.toggle('off');setTimeout(()=>{positionTog();drawFigs(main)},220)},
+  cam:id=>openCam(id), close:closeModal,
+  nav:r=>{location.hash=r},
+  spd:v=>{setSpeed(+v);tick()},
+  seek:v=>{if(v==='now'){clockReset();clk.speed=1}else setV(+v);tick()},
+  cols:n=>{ui.cols=+n;render()}, grid:n=>{ui.grid=+n;render()},
+  cxTab:k=>{ui.cxTab=k;liveAll()}, cxSort:k=>{ui.cxSort=k;liveAll()}, nTab:k=>{ui.nTab=k;liveAll()}};
+document.addEventListener('click',e=>{if(e.target.id==='modal')return closeModal();const a=e.target.closest('[data-act]');if(!a)return;e.preventDefault();e.stopPropagation();ACT[a.dataset.act]?.(a.dataset.a,a)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if((e.key==='d'||e.key==='D')&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))toggleBar($('#demobar').hidden)});
+function route(){const h=location.hash.slice(1);cur=R[h]?h:'cameras';closeModal();if(innerWidth<900)$('#side').classList.add('off');render()}
+window.addEventListener('hashchange',route);
+new ResizeObserver(()=>{drawFigs(main);positionTog()}).observe(main);
+
+/* carregamento: tenta data/demo.json (dados reais), senão usa o mock */
+(async()=>{
+  try{const r=await fetch('data/demo.json',{cache:'no-store'});if(!r.ok)throw 0;D=await r.json();D.meta=Object.assign({videos:{},osd:true},D.meta,{source:'json'})}catch(e){D=mock()}
+  try{const r=await fetch('data/videos.json',{cache:'no-store'});if(r.ok)Object.assign(D.meta.videos=D.meta.videos||{},await r.json())}catch(e){}
+  if(D.meta.cams)CAMS=D.meta.cams;if(D.meta.access)ACCESS=D.meta.access;if(D.meta.zones)ZONES=D.meta.zones;
+  LOOP=D.meta.loopSec||LOOP_DEFAULT;clockReset();window.__viz={data:()=>D};route();setInterval(tick,1000);
+})();
+}
+</script>
+</body>
+</html>
